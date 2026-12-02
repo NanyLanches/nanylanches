@@ -810,7 +810,7 @@
         ];
 
         const hotdogsLista = [
-            { nome: 'Dog Kids', preco: 18.00 },
+            { nome: 'Dog Kids', preco: 15.00 },
             { nome: 'Dog Tradicional', preco: 24.00 },
             { nome: 'Dog Egg', preco: 26.00 },
             { nome: 'Dog Bacon', preco: 28.00 },
@@ -930,8 +930,7 @@
         function montarTextoComanda(pedido) {
             let setor = pedido.tipoDestino ? pedido.tipoDestino.toUpperCase() : 'COZINHA';
             let texto = "================================\n";
-            texto += "          NANY LANCHES          \n";
-            texto += `        SETOR: ${setor}         \n`;
+            texto += "          NANY LANCHES          \n"; 
             texto += "================================\n";
             texto += `Pedido #${String(pedido.id).slice(-4)}\n`;
             texto += `Cliente: ${pedido.cliente}\n`;

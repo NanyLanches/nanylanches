@@ -810,7 +810,7 @@
         ];
 
         const hotdogsLista = [
-            { nome: 'Dog Kids', preco: 15.00 },
+            { nome: 'Dog Kids', preco: 18.00 },
             { nome: 'Dog Tradicional', preco: 24.00 },
             { nome: 'Dog Egg', preco: 26.00 },
             { nome: 'Dog Bacon', preco: 28.00 },
@@ -898,6 +898,7 @@
         let filaPreparo = [];
         let historico = [];
         let trocoInicialCaixa = 0;
+        let sequencialPedidoAtual = 1;
         let pedidoPendenteConclusaoId = null;
 
         carregarCatalogoCategorias();
@@ -908,6 +909,20 @@
                 filaPreparo = data.fila || [];
                 historico = data.historico || [];
                 trocoInicialCaixa = data.trocoInicial !== undefined ? data.trocoInicial : 0;
+                
+                // Calcula o próximo sequencial automaticamente baseado nos pedidos existentes para nunca travar no 1
+                let maxSeq = 0;
+                filaPreparo.forEach(p => { if (p.numeroSeq && p.numeroSeq > maxSeq) maxSeq = p.numeroSeq; });
+                historico.forEach(p => { if (p.numeroSeq && p.numeroSeq > maxSeq) maxSeq = p.numeroSeq; });
+                
+                if (maxSeq > 0) {
+                    sequencialPedidoAtual = maxSeq + 1;
+                } else if (data.sequencialPedido !== undefined && data.sequencialPedido > 1) {
+                    sequencialPedidoAtual = data.sequencialPedido;
+                } else {
+                    sequencialPedidoAtual = 1;
+                }
+
                 atualizarContadoresFila();
                 
                 const abaAtiva = document.querySelector('.tab-content.active').id;
@@ -921,7 +936,8 @@
             rtdb.ref('nany_dados').set({
                 fila: filaPreparo,
                 historico: historico,
-                trocoInicial: trocoInicialCaixa
+                trocoInicial: trocoInicialCaixa,
+                sequencialPedido: sequencialPedidoAtual
             }).catch((error) => {
                 console.error("Erro ao salvar no Realtime Database: ", error);
             });
@@ -929,13 +945,16 @@
 
         function montarTextoComanda(pedido) {
             let setor = pedido.tipoDestino ? pedido.tipoDestino.toUpperCase() : 'COZINHA';
+            let dataPedido = pedido.data || new Date().toLocaleDateString('pt-BR');
             let texto = "================================\n";
-            texto += "          NANY LANCHES          \n"; 
+            texto += "          NANY LANCHES          \n";
+            texto += `        SETOR: ${setor}         \n`;
             texto += "================================\n";
-            texto += `Pedido #${String(pedido.id).slice(-4)}\n`;
+            let numSeq = pedido.numeroSeq !== undefined ? pedido.numeroSeq : 1;
+            texto += `Pedido #${numSeq}\n`;
             texto += `Cliente: ${pedido.cliente}\n`;
             texto += `Tipo: ${pedido.tipoAtendimento || 'Comer no Local'}\n`;
-            texto += `Horario: ${pedido.hora}\n`;
+            texto += `Data: ${dataPedido} - ${pedido.hora}\n`;
             texto += "--------------------------------\n";
             texto += "ITENS DO PEDIDO:\n";
 
@@ -1249,14 +1268,30 @@
             const nomeCliente = document.getElementById('nomeCliente').value.trim() || 'Cliente';
             const editandoId = document.getElementById('editandoHistoricoId').value;
             const horaOriginal = document.getElementById('horaOriginalEdicao').value;
+            const dataAtual = new Date().toLocaleDateString('pt-BR');
             const horaFormatada = horaOriginal || new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
             const valorTotalVenda = carrinhoNany.reduce((sum, item) => sum + item.valor, 0);
 
+            let numeroSeqFinal = 1;
+            if (editandoId) {
+                let pExistente = filaPreparo.find(p => p.id === editandoId);
+                numeroSeqFinal = pExistente ? pExistente.numeroSeq : sequencialPedidoAtual;
+            } else {
+                // Se tudo estiver vazio, garante 1, senão incrementa o atual
+                if (filaPreparo.length === 0 && historico.length === 0) {
+                    sequencialPedidoAtual = 1;
+                }
+                numeroSeqFinal = sequencialPedidoAtual;
+                sequencialPedidoAtual++;
+            }
+
             const novoPedido = {
                 id: editandoId || ('nany_' + Date.now()),
+                numeroSeq: numeroSeqFinal,
                 cliente: nomeCliente,
                 tipoDestino: destino,
                 tipoAtendimento: tipoAtendimentoAtual,
+                data: dataAtual,
                 hora: horaFormatada,
                 itens: [...carrinhoNany],
                 total: valorTotalVenda,
@@ -1285,14 +1320,29 @@
             const nomeCliente = document.getElementById('nomeCliente').value.trim() || 'Balcao';
             const editandoId = document.getElementById('editandoHistoricoId').value;
             const horaOriginal = document.getElementById('horaOriginalEdicao').value;
+            const dataAtual = new Date().toLocaleDateString('pt-BR');
             const horaFormatada = horaOriginal || new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
             const valorTotalVenda = carrinhoNany.reduce((sum, item) => sum + item.valor, 0);
 
+            let numeroSeqFinal = 1;
+            if (editandoId) {
+                let pExistente = historico.find(p => p.id === editandoId);
+                numeroSeqFinal = pExistente ? pExistente.numeroSeq : sequencialPedidoAtual;
+            } else {
+                if (filaPreparo.length === 0 && historico.length === 0) {
+                    sequencialPedidoAtual = 1;
+                }
+                numeroSeqFinal = sequencialPedidoAtual;
+                sequencialPedidoAtual++;
+            }
+
             const novaVenda = {
                 id: editandoId || ('balcao_' + Date.now()),
+                numeroSeq: numeroSeqFinal,
                 cliente: nomeCliente,
                 tipoDestino: 'balcao',
                 tipoAtendimento: tipoAtendimentoAtual,
+                data: dataAtual,
                 hora: horaFormatada,
                 itens: [...carrinhoNany],
                 total: valorTotalVenda,
@@ -1385,7 +1435,7 @@
                     <div class="glass-card rounded-2xl p-4">
                         <div class="flex justify-between items-center border-b border-gray-800 pb-2 mb-3">
                             <div>
-                                <span class="font-impact text-lg text-white">${pedido.cliente}</span>
+                                <span class="font-impact text-lg text-white">#${pedido.numeroSeq || 1} - ${pedido.cliente}</span>
                                 <div class="flex items-center gap-1.5 mt-0.5">
                                     <span class="text-[9px] font-black px-2 py-0.5 rounded-full border border-gray-700 bg-gray-800 text-gray-300">${pedido.tipoAtendimento || 'Local'}</span>
                                     <span class="text-[10px] text-gray-400 font-bold">${pedido.hora} - ${pagTag}</span>
@@ -1504,7 +1554,7 @@
                 html += `
                     <div class="bg-gray-900/90 border border-gray-800 rounded-xl p-3 flex justify-between items-center text-xs">
                         <div>
-                            <span class="font-bold text-white text-sm">${pedido.cliente} (${pedido.tipoAtendimento || 'Local'})</span>
+                            <span class="font-bold text-white text-sm">#${pedido.numeroSeq || 1} - ${pedido.cliente} (${pedido.tipoAtendimento || 'Local'})</span>
                             <span class="text-[10px] text-gray-400 block">${pedido.hora} - ${pedido.itens.length} item(ns) - ${pagTag}</span>
                         </div>
                         <div class="flex items-center gap-1.5">

@@ -944,36 +944,44 @@
         }
 
         function montarTextoComanda(pedido) {
+            // Comandos ESC/POS otimizados (tamanho intermediário ideal)
+            const BOLD_ON  = "\x1B\x45\x01";
+            const BOLD_OFF = "\x1B\x45\x00";
+            const TXT_NORMAL = "\x1D\x21\x00";
+            const TXT_ALTO   = "\x1D\x21\x01"; // Altura dobrada (perfeito para itens e legibilidade)
+
             let setor = pedido.tipoDestino ? pedido.tipoDestino.toUpperCase() : 'COZINHA';
             let dataPedido = pedido.data || new Date().toLocaleDateString('pt-BR');
-            let texto = "================================\n";
-            texto += "          NANY LANCHES          \n";
-            texto += `        SETOR: ${setor}         \n`;
-            texto += "================================\n";
             let numSeq = pedido.numeroSeq !== undefined ? pedido.numeroSeq : 1;
-            texto += `Pedido #${numSeq}\n`;
-            texto += `Cliente: ${pedido.cliente}\n`;
-            texto += `Tipo: ${pedido.tipoAtendimento || 'Comer no Local'}\n`;
+
+            let texto = TXT_NORMAL + "================================\n";
+            texto += BOLD_ON + "          NANY LANCHES          \n";
+            texto += `        SETOR: ${setor}         \n` + BOLD_OFF;
+            texto += "================================\n";
+            
+            texto += TXT_ALTO + BOLD_ON + `PEDIDO #${numSeq}\n`;
+            texto += `Cliente: ${pedido.cliente}\n` + BOLD_OFF;
+            texto += TXT_NORMAL + `Tipo: ${pedido.tipoAtendimento || 'Comer no Local'}\n`;
             texto += `Data: ${dataPedido} - ${pedido.hora}\n`;
             texto += "--------------------------------\n";
-            texto += "ITENS DO PEDIDO:\n";
+            texto += BOLD_ON + "ITENS DO PEDIDO:\n" + BOLD_OFF;
 
             const itensAgrupados = formatarItensAgrupados(pedido.itens);
             itensAgrupados.forEach(item => {
                 let qtdTexto = item.qtd > 1 ? `${item.qtd}x ` : '';
-                texto += `> ${qtdTexto}${item.nome}\n`;
+                texto += BOLD_ON + `> ${qtdTexto}${item.nome}\n` + BOLD_OFF;
                 if (item.adicionais && item.adicionais.length > 0) {
-                    texto += `   + ${formatarAdicionaisAgrupados(item.adicionais)}\n`;
+                    texto += `  + ${formatarAdicionaisAgrupados(item.adicionais)}\n`;
                 }
                 if (item.observacao) {
-                    texto += `   Obs: ${item.observacao}\n`;
+                    texto += BOLD_ON + `  Obs: ${item.observacao}\n` + BOLD_OFF;
                 }
             });
 
             texto += "--------------------------------\n";
             let pagTag = pedido.formaPagamento === 'pix' ? 'PIX' : (pedido.formaPagamento === 'dinheiro' ? 'DINHEIRO' : (pedido.formaPagamento === 'cartao' ? 'CARTAO' : 'PAGAR NA RETIRADA'));
-            texto += `PAGAMENTO: ${pagTag}\n`;
-            texto += `TOTAL: R$ ${pedido.total.toFixed(2).replace('.', ',')}\n`;
+            texto += BOLD_ON + `PAGAMENTO: ${pagTag}\n`;
+            texto += TXT_ALTO + `TOTAL: R$ ${pedido.total.toFixed(2).replace('.', ',')}\n` + BOLD_OFF;
             texto += "================================\n\n\n";
             return texto;
         }
